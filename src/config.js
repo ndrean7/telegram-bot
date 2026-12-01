@@ -19,6 +19,14 @@ export const config = {
   botName: process.env.BOT_NAME || 'Bot Telegram',
   token: process.env.TELEGRAM_BOT_TOKEN || '',
   port: Number(process.env.PORT || 3000),
+  // Kunci privat: isi ALLOWED_USER_ID dengan id numerik Telegram pemilik
+  // (didapat dari @userinfobot). Kosong = bot tetap publik seperti sekarang.
+  // Id yang bukan angka diabaikan (kunci mati) supaya salah isi tidak mengunci pemilik.
+  allowedUserId: (() => {
+    const raw = (process.env.ALLOWED_USER_ID || '').trim();
+    const num = Number(raw);
+    return raw && Number.isInteger(num) && num !== 0 ? num : null;
+  })(),
   // Long polling: berapa lama getUpdates menunggu (detik).
   pollTimeoutSeconds: Number(process.env.POLL_TIMEOUT || 30),
 };
