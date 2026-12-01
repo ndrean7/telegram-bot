@@ -16,6 +16,7 @@ import {
 } from './checkins.js';
 import { nowWIBParts, todayWIB } from './utils/time.js';
 import { buildKonversi, plainKonversiArgs } from './konversi.js';
+import { isAllowedUpdate, senderIdOf } from './allowlist.js';
 
 const API = `https://api.telegram.org/bot${config.token}`;
 
@@ -94,6 +95,12 @@ async function pollOnce(offset) {
   let nextOffset = offset;
   for (const update of data.result || []) {
     nextOffset = Math.max(nextOffset, update.update_id + 1);
+    // Kunci privat: kalau ALLOWED_USER_ID diisi, abaikan update dari
+    // orang lain diam-diam (tanpa balasan, tanpa makan kuota AI).
+    if (!isAllowedUpdate(update, config.allowedUserId)) {
+      console.log(`Update dari user lain diabaikan: ${senderIdOf(update)}`);
+      continue;
+    }
     // Tap tombol inline keyboard (checklist /info).
     if (await handleCallback(update)) continue;
     // /konversi <jumlah> <koin>: harga CEX/DEX live (async).
