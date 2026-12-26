@@ -61,14 +61,15 @@ export async function buildInflow(memeOnly = false) {
     const oi = ms.map(m => m?.oi).filter(v => v !== null && v !== undefined);
     a.taker = tk.length ? tk.reduce((s, v) => s + v, 0) / tk.length : null;
     a.oi = oi.length ? oi.reduce((s, v) => s + v, 0) / oi.length : null;
+    a.netIn = a.taker !== null ? a.vol * (a.taker - 1) / (a.taker + 1) : null;
     if (a.taker !== null) a.score += (a.taker - 1) * 10;
     if (a.oi !== null && a.oi > 3 && (a.taker ?? 0) >= 1) a.score += 2;
   }));
   list.sort((x, y) => y.score - x.score);
   const green = list.filter(a => a.taker !== null && a.taker >= 1);
-  const top = (green.length >= 5 ? green : list).slice(0, 20);
+  const top = (green.length >= 5 ? green.sort((x,y)=>(y.netIn||0)-(x.netIn||0)) : list).slice(0, 20);
 
-  const fVol = v => v >= 1e9 ? `$${(v/1e9).toFixed(2)}M` : `$${(v/1e6).toFixed(0)}jt`;
+  const fVol = v => v >= 1e9 ? `$${(v/1e9).toFixed(2)}M` : v >= 1e6 ? `$${(v/1e6).toFixed(1)}jt` : `$${(v/1e3).toFixed(0)}rb`;
   const fPx = p => !p ? '-' : p >= 1 ? `$${p.toLocaleString('en-US',{maximumFractionDigits:2})}` : `$${p.toPrecision(3)}`;
   const lines = [
     `🌊 Inflow ${memeOnly ? 'Memecoin ' : ''}Live — ${todayWIB()}, ${nowWIB().slice(0,5)} WIB`,
@@ -77,9 +78,9 @@ export async function buildInflow(memeOnly = false) {
   ];
   top.forEach((a, i) => {
     lines.push(`🟢 ${i+1}. ${a.base} ${fPx(a.px)}  +${a.chg.toFixed(1)}%  vol ${fVol(a.vol)}`);
-    lines.push(`   taker ${a.taker===null?'-':a.taker.toFixed(2)} · OI ${a.oi===null?'-':(a.oi>=0?'+':'')+a.oi.toFixed(1)+'%'} · ${a.n} bursa`);
+    lines.push(`   💵 net inflow ${a.netIn===null?'-':'+'+fVol(a.netIn)} · taker ${a.taker===null?'-':a.taker.toFixed(2)} · OI ${a.oi===null?'-':(a.oi>=0?'+':'')+a.oi.toFixed(1)+'%'} · ${a.n} bursa`);
   });
   if (!top.length) lines.push('Belum ada koin yang lolos saringan inflow sekarang.');
-  lines.push('', 'Saringan: semua crypto futures, vol ≥$1jt, naik 0,5-25% (belum extended), 🟢 taker ≥1 = beli agresif dominan.', 'Bukan sinyal entry. Cek chart + pasang SL sendiri, jangan kejar yang sudah pump.');
+  lines.push('', 'Net inflow = estimasi uang beli agresif dikurangi jual agresif 24j (dari taker buy/sell x volume). Saringan: vol ≥$1jt, naik 0,5-25%, 🟢 taker ≥1.', 'Bukan sinyal entry. Cek chart + pasang SL sendiri, jangan kejar yang sudah pump.');
   return lines.join('\n');
 }
