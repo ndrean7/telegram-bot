@@ -34,7 +34,47 @@ async function tickers() {
   return out;
 }
 
+
+// Binance spot (data-api.binance.vision, publik): net inflow persis dari
+// taker buy quote volume candle harian: net = 2*takerBuy - total quote vol.
+// Mirip "Aliran Uang / Inflow Besar" di app Binance, tapi versi total.
+async function binanceSpot(memeOnly) {
+  const tick = await getJson('https://data-api.binance.vision/api/v3/ticker/24hr');
+  if (!Array.isArray(tick)) return null;
+  let cand = tick.filter(t => t.symbol?.endsWith('USDT'))
+    .map(t => ({ base: t.symbol.slice(0,-4), px: num(t.lastPrice), chg: num(t.priceChangePercent), vol: num(t.quoteVolume)||0 }))
+    .filter(a => !STABLES.has(a.base) && /^[A-Z0-9]+$/.test(a.base) && a.vol >= 1e6 && a.chg >= 0.5 && a.chg <= 25 && (!memeOnly || MEME.has(a.base)))
+    .sort((x,y)=>y.vol-x.vol).slice(0,60);
+  const out = [];
+  for (let i=0;i<cand.length;i+=10) {
+    const batch = await Promise.all(cand.slice(i,i+10).map(async a => {
+      const k = await getJson(`https://data-api.binance.vision/api/v3/klines?symbol=${a.base}USDT&interval=1d&limit=5`);
+      if (!Array.isArray(k) || !k.length) return null;
+      const nets = k.map(c => 2*(num(c[10])||0) - (num(c[7])||0));
+      return { ...a, netIn: nets.at(-1), net5: nets.reduce((s,v)=>s+v,0), taker: null, oi: null, n: 1 };
+    }));
+    out.push(...batch.filter(Boolean));
+  }
+  return out.filter(a => a.netIn > 0).sort((x,y)=>y.netIn-x.netIn);
+}
+
 export async function buildInflow(memeOnly = false) {
+  const spot = await binanceSpot(memeOnly).catch(() => null);
+  if (spot && spot.length >= 3) {
+    const fVol = v => v >= 1e9 ? `$${(v/1e9).toFixed(2)}M` : v >= 1e6 ? `$${(v/1e6).toFixed(1)}jt` : v >= 1e3 ? `$${(v/1e3).toFixed(0)}rb` : `$${v.toFixed(0)}`;
+    const fPx = p => !p ? '-' : p >= 1 ? `$${p.toLocaleString('en-US',{maximumFractionDigits:2})}` : `$${p.toPrecision(3)}`;
+    const lines = [`🌊 Inflow ${memeOnly ? 'Memecoin ' : ''}Live — ${todayWIB()}, ${nowWIB().slice(0,5)} WIB`, 'Sumber: Binance spot, aliran uang taker buy/sell', ''];
+    spot.slice(0,20).forEach((a,i)=>{
+      lines.push(`🟢 ${i+1}. ${a.base} ${fPx(a.px)}  +${a.chg.toFixed(1)}%  vol ${fVol(a.vol)}`);
+      lines.push(`   💵 net inflow hari ini +${fVol(a.netIn)} · 5 hari ${a.net5>=0?'+':'-'}${fVol(Math.abs(a.net5))}`);
+    });
+    lines.push('', 'Net inflow = uang beli agresif - jual agresif (candle harian UTC berjalan).', 'Saringan: vol ≥$1jt, naik 0,5-25%, net inflow positif, urut uang masuk terbesar.', 'Bukan sinyal entry. Cek chart + pasang SL sendiri, jangan kejar yang sudah pump.');
+    return lines.join('\n');
+  }
+  return buildInflowFutures(memeOnly);
+}
+
+async function buildInflowFutures(memeOnly = false) {
   const exs = await tickers();
   if (!exs.length) return 'Data inflow lagi nggak bisa diambil, semua bursa gagal diakses. Coba lagi bentar.';
   const agg = new Map();
