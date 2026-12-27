@@ -105,6 +105,7 @@ async function pollOnce(offset) {
     }
     // Tap tombol inline keyboard (checklist /info).
     if (await handleCallback(update)) continue;
+    const kText = update?.message?.text;
     // /cek PIXEL: detail tekanan beli/jual 1 koin.
     const cekM = typeof kText === 'string' && !update.message.from?.is_bot
       ? kText.trim().match(/^\/cek(@\w+)?(\s+([\s\S]*))?$/i) : null;
@@ -114,7 +115,6 @@ async function pollOnce(offset) {
       continue;
     }
     // /konversi <jumlah> <koin>: harga CEX/DEX live (async).
-    const kText = update?.message?.text;
     const km = typeof kText === 'string' && !update.message.from?.is_bot
       ? kText.trim().match(/^\/(konversi|convert|kv|harga|price|p)(@\w+)?(\s+([\s\S]*))?$/i)
       : null;
