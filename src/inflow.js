@@ -138,7 +138,8 @@ async function buildInflowFutures(memeOnly = false) {
   return lines.join('\n');
 }
 
-// /whale: total inflow whale hari ini, top 3, format ringkas.
+// /whale: TOTAL INFLOW WHALE - BINANCE AJA.
+// Koin gede (volume 24j >= $10jt) urut Total, koin kecil urut Ratio.
 // Filter whale net positif (trade besar >= $5.000, sampel 1000 trade terakhir),
 // SKIP kalau total (hari ini + 5 hari) minus, warning ratio >= 3x.
 export async function buildWhale() {
@@ -146,19 +147,25 @@ export async function buildWhale() {
   if (!spot) return 'Data whale lagi nggak bisa diambil. Coba lagi bentar.';
   const f$ = v => `${v<0?'-':'+'}$${Math.abs(Math.round(v)).toLocaleString('en-US')}`;
   const rows = spot.filter(r => r.big > 0 && (r.netIn + r.net5) > 0)
-    .sort((a,b)=>b.big-a.big).slice(0,3);
-  const lines = ['TOTAL INFLOW WHALE HARI INI', ''];
-  rows.forEach((r,i)=>{
-    const ratio = r.net5 > 0 ? r.netIn/(r.net5/5) : 0;
-    lines.push(`${i+1}. ${r.base}`);
-    lines.push(`   Hari ini: ${f$(r.netIn)}`);
-    lines.push(`   5 Hari: ${f$(r.net5)}`);
-    lines.push(`   Total: ${f$(r.netIn+r.net5)}`);
-    lines.push(`   Label: ${inflowStatus(r)}`);
-    lines.push(`   Ratio: ${ratio.toFixed(2).replace('.',',')}x`);
-    if (ratio >= 3) lines.push('   Warning: udah telat, tunggu koreksi');
-    lines.push('');
-  });
-  lines.push('Filter: whale doang (trade besar >= $5.000, 1000 trade terakhir), bukan total retail. SKIP kalo total minus.');
-  return lines.join('\n');
+    .map(r => ({ ...r, total: r.netIn + r.net5, ratio: r.net5 > 0 ? r.netIn/(r.net5/5) : 0 }));
+  const gede = rows.filter(r => r.vol >= 10e6).sort((a,b)=>b.total-a.total).slice(0,2);
+  const kecil = rows.filter(r => r.vol < 10e6).sort((a,b)=>b.ratio-a.ratio).slice(0,2);
+  const block = (title, list) => {
+    const out = [title];
+    list.forEach((r,i)=>{
+      out.push(`${i+1}. ${r.base}`);
+      out.push(`   Hari ini: ${f$(r.netIn)}`);
+      out.push(`   5 Hari: ${f$(r.net5)}`);
+      out.push(`   Total: ${f$(r.total)}`);
+      out.push(`   Label: ${inflowStatus(r)}`);
+      out.push(`   Ratio: ${r.ratio.toFixed(2).replace('.',',')}x`);
+      if (r.ratio >= 3) out.push('   Warning: udah telat, tunggu koreksi');
+      out.push('');
+    });
+    return out;
+  };
+  return ['TOTAL INFLOW WHALE - BINANCE AJA', '',
+    ...block('KOIN GEDE - PAKE TOTAL', gede),
+    ...block('KOIN KECIL - PAKE RATIO, JANGAN PAKE TOTAL', kecil),
+    'Filter: cuma Binance, whale doang. SKIP kalo total minus.'].join('\n');
 }
