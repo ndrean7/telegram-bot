@@ -147,7 +147,7 @@ const WHALE_MANUAL = [
   { koin: 'ENSO', hariIni: 110976.54, limaHari: 125707.52, naik: -3.20, gede: false },
 ];
 export async function buildWhale() {
-  const f$ = v => `${v<0?'-':'+'}$${Math.abs(Math.round(v)).toLocaleString('en-US')}`;
+  const f$ = v => `${v<0?'-':'+'}${Math.abs(Math.round(v)).toLocaleString('en-US')} token`;
   const rows = WHALE_MANUAL.map(d => {
     const total = d.hariIni + d.limaHari;
     const rata = d.limaHari !== 0 ? d.limaHari/5 : 0;
@@ -156,7 +156,8 @@ export async function buildWhale() {
     if (total < 0) label = 'SKIP';
     else if (ratio < 0.3) label = 'WHALE BERHENTI';
     else if ((d.gede && d.naik > 5) || (!d.gede && d.naik > 10)) label = 'PUMP SESAT';
-    else label = 'CEK MANUAL';
+    else if (ratio >= 3) label = 'MANTUL DOANG';
+    else label = 'AKUMULASI SEHAT';
     return { ...d, total, ratio, label, warning: ratio >= 3 ? 'udah telat, tunggu koreksi' : '' };
   }).sort((a,b)=>b.total-a.total);
   const lines = ['TOTAL INFLOW WHALE - MANUAL SCREENSHOT BINANCE', 'Inflow Besar doang, bukan Total Aliran Uang', ''];
