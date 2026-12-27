@@ -1,7 +1,13 @@
 // Ranking tekanan beli/jual Binance. BUKAN prediksi pump.
 // Binance Public API tanpa key via data-api.binance.vision.
 const BASE = 'https://data-api.binance.vision/api/v3';
-export const RANKING_KOIN = ['BTCUSDT','BNBUSDT','TRXUSDT','SUIUSDT','HYPEUSDT','TAOUSDT','PIXELUSDT','ANIMEUSDT'];
+const STABLE = ['USDT','USDC','XUSD','FDUSD'];
+export async function topVolume() {
+  const semua = await getJson(`${BASE}/ticker/24hr`);
+  return semua.filter(t => t.symbol.endsWith('USDT') && !STABLE.includes(t.symbol.slice(0,-4)))
+    .sort((a,b) => parseFloat(b.quoteVolume) - parseFloat(a.quoteVolume))
+    .slice(0,20).map(t => t.symbol);
+}
 
 async function getJson(url) {
   const r = await fetch(url, { signal: AbortSignal.timeout(10000) });
@@ -37,7 +43,8 @@ export async function nilaiKoin(symbol) {
 function formatHarga(h) {
   if (h >= 100) return '$' + Math.round(h).toLocaleString('id-ID');
   if (h >= 1) return '$' + h.toFixed(2).replace('.', ',');
-  return '$' + h.toFixed(5).replace(/0+$/, '').replace('.', ',');
+  if (h >= 0.0001) return '$' + h.toFixed(5).replace(/0+$/, '').replace('.', ',');
+  return '$' + h.toFixed(8).replace(/0+$/, '').replace('.', ',');
 }
 function baris(no, k) {
   const persen = (k.persen >= 0 ? '+' : '') + k.persen.toFixed(2).replace('.', ',') + '%';
@@ -45,9 +52,9 @@ function baris(no, k) {
   return `${no}. ${k.nama} ${formatHarga(k.harga)} | ${persen} | Vol ${vol} | Buy ${Math.round(k.buyRatio)}% | Skor ${k.skor} | ${k.label}`;
 }
 
-// /ranking: 8 koin urut skor tertinggi.
+// /ranking: 20 koin top volume, urut skor tertinggi.
 export async function buildRanking() {
-  const hasil = (await Promise.all(RANKING_KOIN.map(nilaiKoin)))
+  const hasil = (await Promise.all((await topVolume()).map(nilaiKoin)))
     .sort((a, b) => b.skor - a.skor);
   const waktu = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta',
     day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
@@ -69,4 +76,12 @@ export async function buildCek(arg) {
     ? `Penjual taker mendominasi ${Math.round(100 - k.buyRatio)}% dari 100 trade terakhir, jadi tekanan jualnya lebih kuat dari tekanan beli.`
     : `Beli dan jual taker hampir seimbang (${Math.round(k.buyRatio)}% beli) di 100 trade terakhir, jadi belum ada pihak yang dominan.`;
   return `${baris(1, k).replace(/^1\. /, '')}\nNet Buy Volume: ${Math.round(k.net).toLocaleString('id-ID')} USDT\n${alasan}`;
+}
+
+export async function alertWhale() {
+  const hasil = await Promise.all((await topVolume()).map(nilaiKoin));
+  const kena = hasil.filter(k => k.buyRatio > 65).sort((a,b)=>b.buyRatio-a.buyRatio);
+  if (!kena.length) return null;
+  return '🐋 WHALE MASUK (Buy Ratio > 65%)\n' + kena.map(k =>
+    `${k.nama} ${formatHarga(k.harga)} | ${k.persen>=0?'+':''}${k.persen.toFixed(2).replace('.',',')}% | Buy ${Math.round(k.buyRatio)}% | Skor ${k.skor}`).join('\n');
 }

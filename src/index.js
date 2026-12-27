@@ -3,7 +3,7 @@ import { config } from './config.js';
 import { askAI } from './ai.js';
 import { handleUpdate, FALLBACK } from './handlers/message.js';
 import { MARKET_REQUEST, INFO_REQUEST, BANDAR_REQUEST, RANKING_REQUEST } from './commands/index.js';
-import { buildRanking, buildCek } from './ranking.js';
+import { buildRanking, buildCek, alertWhale } from './ranking.js';
 import { buildBriefing } from './market.js';
 import { buildBandar, bandarCached } from './bandar.js';
 import {
@@ -245,3 +245,11 @@ async function main() {
 }
 
 main();
+
+// Auto alert whale tiap 15 menit (Buy Ratio > 65%) ke owner.
+setInterval(async () => {
+  try {
+    const teks = await alertWhale();
+    if (teks) await sendMessage(1270525071, teks);
+  } catch (e) { console.error('alert whale gagal:', e?.message || e); }
+}, 15 * 60 * 1000);
