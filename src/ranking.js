@@ -1,7 +1,7 @@
 // Ranking tekanan beli/jual Binance. BUKAN prediksi pump.
 // Binance Public API tanpa key via data-api.binance.vision.
 const BASE = 'https://data-api.binance.vision/api/v3';
-const STABLE = ['USDT','USDC','XUSD','FDUSD'];
+const STABLE = ['USDT','USDC','RLUSD','USD1','FDUSD','TUSD','USDD','DAI','U','EUR','AEUR','XUSD','RWUSD'];
 export async function topVolume() {
   const semua = await getJson(`${BASE}/ticker/24hr`);
   return semua.filter(t => t.symbol.endsWith('USDT') && !STABLE.includes(t.symbol.slice(0,-4)))
