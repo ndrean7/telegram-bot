@@ -9,11 +9,14 @@ async function getJson(url) {
   return r.json();
 }
 
-// Nilai 1 koin: ticker 24j + tekanan dari 500 aggTrades terakhir (m=true taker SELL).
+// Nilai 1 koin: ticker 24j + tekanan dari 100 aggTrades terakhir (m=true taker SELL).
+const cache = new Map(); // symbol -> {waktu, data}, cache 5 menit
 export async function nilaiKoin(symbol) {
+  const c = cache.get(symbol);
+  if (c && Date.now() - c.waktu < 5 * 60 * 1000) return c.data;
   const [t, trades] = await Promise.all([
     getJson(`${BASE}/ticker/24hr?symbol=${symbol}`),
-    getJson(`${BASE}/aggTrades?symbol=${symbol}&limit=500`),
+    getJson(`${BASE}/aggTrades?symbol=${symbol}&limit=100`),
   ]);
   let buy = 0, sell = 0;
   for (const tr of trades) {
@@ -24,9 +27,11 @@ export async function nilaiKoin(symbol) {
   const volume = parseFloat(t.quoteVolume);
   const skor = Math.round(buyRatio * 0.7 + Math.min(volume / 100000000 * 30, 30));
   const label = buyRatio > 55 ? 'BUY DOMINAN' : buyRatio < 45 ? 'SELL DOMINAN' : 'NETRAL';
-  return { nama: symbol.replace('USDT',''), harga: parseFloat(t.lastPrice),
+  const data = { nama: symbol.replace('USDT',''), harga: parseFloat(t.lastPrice),
     persen: parseFloat(t.priceChangePercent), volume, buy, sell,
     net: buy - sell, buyRatio, skor, label };
+  cache.set(symbol, { waktu: Date.now(), data });
+  return data;
 }
 
 function formatHarga(h) {
@@ -59,9 +64,9 @@ export async function buildCek(arg) {
     return 'Koin tidak dipantau. Pilihan: ' + RANKING_KOIN.map(s => s.slice(0, -4)).join(', ');
   const k = await nilaiKoin(nama + 'USDT');
   const alasan = k.label === 'BUY DOMINAN'
-    ? `Pembeli taker mendominasi ${Math.round(k.buyRatio)}% dari 500 trade terakhir, jadi tekanan belinya lebih kuat dari tekanan jual.`
+    ? `Pembeli taker mendominasi ${Math.round(k.buyRatio)}% dari 100 trade terakhir, jadi tekanan belinya lebih kuat dari tekanan jual.`
     : k.label === 'SELL DOMINAN'
-    ? `Penjual taker mendominasi ${Math.round(100 - k.buyRatio)}% dari 500 trade terakhir, jadi tekanan jualnya lebih kuat dari tekanan beli.`
-    : `Beli dan jual taker hampir seimbang (${Math.round(k.buyRatio)}% beli) di 500 trade terakhir, jadi belum ada pihak yang dominan.`;
+    ? `Penjual taker mendominasi ${Math.round(100 - k.buyRatio)}% dari 100 trade terakhir, jadi tekanan jualnya lebih kuat dari tekanan beli.`
+    : `Beli dan jual taker hampir seimbang (${Math.round(k.buyRatio)}% beli) di 100 trade terakhir, jadi belum ada pihak yang dominan.`;
   return `${baris(1, k).replace(/^1\. /, '')}\nNet Buy Volume: ${Math.round(k.net).toLocaleString('id-ID')} USDT\n${alasan}`;
 }
