@@ -18,6 +18,7 @@ export const BANDAR_REQUEST = '[[BANDAR]]';
 export const INFLOW_REQUEST = '[[INFLOW]]';
 export const INFLOW_MEME_REQUEST = '[[INFLOW_MEME]]';
 export const WHALE_REQUEST = '[[WHALE]]';
+export const RANKING_REQUEST = '[[RANKING]]';
 
 const STARTED_AT = Date.now();
 
@@ -33,7 +34,9 @@ export function menuText() {
     '/konversi 457 btc — konversi jumlah koin ke USD, Rp, BTC, ETH',
     '/akumulasi — Akumulasi & distribusi crypto (scan ~100 koin, lintas bursa; /distribusi juga bisa)',
     '/inflow — Inflow Binance skor gabungan (tambah meme: /inflowmeme)',
-    '/whale — Total inflow whale hari ini, top 3',
+    '/whale — Inflow Besar whale manual screenshot Binance',
+    '/ranking — Ranking tekanan beli/jual Binance 8 koin',
+    '/cek PIXEL — Detail tekanan beli/jual 1 koin',
     '',
     'Sapa gua aja juga boleh, halo, pagi, sore, malam, bebas.',
   ].join('\n');
@@ -61,6 +64,8 @@ export function runCommand(name) {
       return BANDAR_REQUEST;
     case 'inflow':
       return INFLOW_REQUEST;
+    case 'ranking':
+      return RANKING_REQUEST;
     case 'whale':
       return WHALE_REQUEST;
     case 'inflowmeme':
