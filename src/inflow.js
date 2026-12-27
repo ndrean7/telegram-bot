@@ -154,8 +154,8 @@ export async function buildWhale() {
     const ratio = rata > 0 ? d.hariIni/rata : 0;
     let label;
     if (total < 0) label = 'SKIP';
-    else if (ratio < 0.3) label = 'WHALE BERHENTI';
     else if ((d.gede && d.naik > 5) || (!d.gede && d.naik > 10)) label = 'PUMP SESAT';
+    else if (ratio < 0.3) label = 'WHALE BERHENTI';
     else if (ratio >= 3) label = 'MANTUL DOANG';
     else if (ratio >= 0.8 && ratio <= 2.5) label = 'AKUMULASI SEHAT';
     else label = 'AKUMULASI SEHAT';
