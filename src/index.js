@@ -2,8 +2,9 @@ import { createServer } from 'node:http';
 import { config } from './config.js';
 import { askAI } from './ai.js';
 import { handleUpdate, FALLBACK } from './handlers/message.js';
-import { MARKET_REQUEST, INFO_REQUEST, BANDAR_REQUEST, INFLOW_REQUEST, INFLOW_MEME_REQUEST, WHALE_REQUEST } from './commands/index.js';
+import { MARKET_REQUEST, INFO_REQUEST, BANDAR_REQUEST, INFLOW_REQUEST, INFLOW_MEME_REQUEST, WHALE_REQUEST, RANKING_REQUEST } from './commands/index.js';
 import { buildInflow, buildWhale } from './inflow.js';
+import { buildRanking, buildCek } from './ranking.js';
 import { buildBriefing } from './market.js';
 import { buildBandar, bandarCached } from './bandar.js';
 import {
@@ -104,6 +105,14 @@ async function pollOnce(offset) {
     }
     // Tap tombol inline keyboard (checklist /info).
     if (await handleCallback(update)) continue;
+    // /cek PIXEL: detail tekanan beli/jual 1 koin.
+    const cekM = typeof kText === 'string' && !update.message.from?.is_bot
+      ? kText.trim().match(/^\/cek(@\w+)?(\s+([\s\S]*))?$/i) : null;
+    if (cekM) {
+      const text = await buildCek(cekM[3] || '').catch(() => 'Data lagi nggak bisa diambil. Coba lagi bentar.');
+      await sendMessage(update.message.chat.id, text);
+      continue;
+    }
     // /konversi <jumlah> <koin>: harga CEX/DEX live (async).
     const kText = update?.message?.text;
     const km = typeof kText === 'string' && !update.message.from?.is_bot
@@ -151,11 +160,11 @@ async function pollOnce(offset) {
       continue;
     }
     // /inflow, /inflowmeme: scan volume inflow live (background).
-    if (reply.text === INFLOW_REQUEST || reply.text === INFLOW_MEME_REQUEST || reply.text === WHALE_REQUEST) {
+    if (reply.text === INFLOW_REQUEST || reply.text === INFLOW_MEME_REQUEST || reply.text === WHALE_REQUEST || reply.text === RANKING_REQUEST) {
       const meme = reply.text === INFLOW_MEME_REQUEST;
       await sendMessage(reply.chatId, '⏳ Lagi scan inflow live lintas bursa, tunggu bentar...');
       const chatId = reply.chatId;
-      reply.text === WHALE_REQUEST ? buildWhale() : buildInflow(meme)
+      reply.text === WHALE_REQUEST ? buildWhale() : reply.text === RANKING_REQUEST ? buildRanking() : buildInflow(meme)
         .catch((err) => { console.error('inflow gagal:', err?.message || err); return 'Data inflow lagi nggak bisa diambil. Coba lagi bentar.'; })
         .then((text) => sendMessage(chatId, text))
         .catch((err) => console.error('kirim inflow gagal:', err?.message || err));

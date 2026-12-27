@@ -1,0 +1,67 @@
+// Ranking tekanan beli/jual Binance. BUKAN prediksi pump.
+// Binance Public API tanpa key (data-api.binance.vision, api.binance.com kena 451).
+const BASE = 'https://data-api.binance.vision/api/v3';
+export const RANKING_KOIN = ['BTCUSDT','BNBUSDT','TRXUSDT','SUIUSDT','HYPEUSDT','TAOUSDT','PIXELUSDT','ANIMEUSDT'];
+
+async function getJson(url) {
+  const r = await fetch(url, { signal: AbortSignal.timeout(10000) });
+  if (!r.ok) throw new Error('binance ' + r.status);
+  return r.json();
+}
+
+// Nilai 1 koin: ticker 24j + tekanan dari 500 aggTrades terakhir (m=true taker SELL).
+export async function nilaiKoin(symbol) {
+  const [t, trades] = await Promise.all([
+    getJson(`${BASE}/ticker/24hr?symbol=${symbol}`),
+    getJson(`${BASE}/aggTrades?symbol=${symbol}&limit=500`),
+  ]);
+  let buy = 0, sell = 0;
+  for (const tr of trades) {
+    const nilai = parseFloat(tr.p) * parseFloat(tr.q);
+    if (tr.m) sell += nilai; else buy += nilai;
+  }
+  const buyRatio = buy + sell > 0 ? buy / (buy + sell) * 100 : 50;
+  const volume = parseFloat(t.quoteVolume);
+  const skor = Math.round(buyRatio * 0.7 + Math.min(volume / 100000000 * 30, 30));
+  const label = buyRatio > 55 ? 'BUY DOMINAN' : buyRatio < 45 ? 'SELL DOMINAN' : 'NETRAL';
+  return { nama: symbol.replace('USDT',''), harga: parseFloat(t.lastPrice),
+    persen: parseFloat(t.priceChangePercent), volume, buy, sell,
+    net: buy - sell, buyRatio, skor, label };
+}
+
+function formatHarga(h) {
+  if (h >= 100) return '$' + Math.round(h).toLocaleString('id-ID');
+  if (h >= 1) return '$' + h.toFixed(2).replace('.', ',');
+  return '$' + h.toFixed(5).replace(/0+$/, '').replace('.', ',');
+}
+function baris(no, k) {
+  const persen = (k.persen >= 0 ? '+' : '') + k.persen.toFixed(2).replace('.', ',') + '%';
+  const vol = '$' + (k.volume / 1e6).toFixed(1).replace('.', ',') + 'M';
+  return `${no}. ${k.nama} ${formatHarga(k.harga)} | ${persen} | Vol ${vol} | Buy ${Math.round(k.buyRatio)}% | Skor ${k.skor} | ${k.label}`;
+}
+
+// /ranking: 8 koin urut skor tertinggi.
+export async function buildRanking() {
+  const hasil = (await Promise.all(RANKING_KOIN.map(nilaiKoin)))
+    .sort((a, b) => b.skor - a.skor);
+  const waktu = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta',
+    day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
+    .format(new Date()).replace(' pukul ', ' ').replace(',', '').replace(/(\d{2})\.(\d{2})$/, '$1:$2');
+  return [`🏆 RANKING BINANCE - ${waktu}`,
+    ...hasil.map((k, i) => baris(i + 1, k))].join('\n');
+}
+
+// /cek PIXEL: detail 1 koin + alasan 1 kalimat.
+export async function buildCek(arg) {
+  const nama = String(arg || '').trim().toUpperCase().replace(/USDT$/, '');
+  if (!nama) return 'Pakai: /cek PIXEL';
+  if (!RANKING_KOIN.includes(nama + 'USDT'))
+    return 'Koin tidak dipantau. Pilihan: ' + RANKING_KOIN.map(s => s.slice(0, -4)).join(', ');
+  const k = await nilaiKoin(nama + 'USDT');
+  const alasan = k.label === 'BUY DOMINAN'
+    ? `Pembeli taker mendominasi ${Math.round(k.buyRatio)}% dari 500 trade terakhir, jadi tekanan belinya lebih kuat dari tekanan jual.`
+    : k.label === 'SELL DOMINAN'
+    ? `Penjual taker mendominasi ${Math.round(100 - k.buyRatio)}% dari 500 trade terakhir, jadi tekanan jualnya lebih kuat dari tekanan beli.`
+    : `Beli dan jual taker hampir seimbang (${Math.round(k.buyRatio)}% beli) di 500 trade terakhir, jadi belum ada pihak yang dominan.`;
+  return `${baris(1, k).replace(/^1\. /, '')}\nNet Buy Volume: ${Math.round(k.net).toLocaleString('id-ID')} USDT\n${alasan}`;
+}
