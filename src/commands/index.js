@@ -15,9 +15,6 @@ export const INFO_REQUEST = '[[INFO]]';
 // Penanda perintah /akumulasi (/distribusi, alias lama /bandar) — index.js mengganti ini dengan hasil
 // scan akumulasi & distribusi lintas bursa (async di background, ~1 menit, cache 5 menit).
 export const BANDAR_REQUEST = '[[BANDAR]]';
-export const INFLOW_REQUEST = '[[INFLOW]]';
-export const INFLOW_MEME_REQUEST = '[[INFLOW_MEME]]';
-export const WHALE_REQUEST = '[[WHALE]]';
 export const RANKING_REQUEST = '[[RANKING]]';
 
 const STARTED_AT = Date.now();
@@ -33,8 +30,6 @@ export function menuText() {
     '/harga btc — 1 koin = berapa USD & Rupiah (koin CEX/DEX, bisa alamat kontrak)',
     '/konversi 457 btc — konversi jumlah koin ke USD, Rp, BTC, ETH',
     '/akumulasi — Akumulasi & distribusi crypto (scan ~100 koin, lintas bursa; /distribusi juga bisa)',
-    '/inflow — Inflow Binance skor gabungan (tambah meme: /inflowmeme)',
-    '/whale — Inflow Besar whale manual screenshot Binance',
     '/ranking — Ranking tekanan beli/jual Binance 8 koin',
     '/cek PIXEL — Detail tekanan beli/jual 1 koin',
     '',
@@ -62,15 +57,8 @@ export function runCommand(name) {
     case 'distribusi':
     case 'bandar': // alias lama, disembunyikan dari menu
       return BANDAR_REQUEST;
-    case 'inflow':
-      return INFLOW_REQUEST;
     case 'ranking':
       return RANKING_REQUEST;
-    case 'whale':
-      return WHALE_REQUEST;
-    case 'inflowmeme':
-    case 'memecoin':
-      return INFLOW_MEME_REQUEST;
     case 'start':
       return `Halo! Gua ${config.botName}. Mau ngapain? Cek /menu dulu deh.`;
     default:
