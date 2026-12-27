@@ -1,5 +1,5 @@
 // Ranking tekanan beli/jual Binance. BUKAN prediksi pump.
-// Binance Public API tanpa key (data-api.binance.vision, api.binance.com kena 451).
+// Binance Public API tanpa key via data-api.binance.vision.
 const BASE = 'https://data-api.binance.vision/api/v3';
 export const RANKING_KOIN = ['BTCUSDT','BNBUSDT','TRXUSDT','SUIUSDT','HYPEUSDT','TAOUSDT','PIXELUSDT','ANIMEUSDT'];
 
