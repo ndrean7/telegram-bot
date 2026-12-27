@@ -2,8 +2,7 @@ import { createServer } from 'node:http';
 import { config } from './config.js';
 import { askAI } from './ai.js';
 import { handleUpdate, FALLBACK } from './handlers/message.js';
-import { MARKET_REQUEST, INFO_REQUEST, BANDAR_REQUEST, INFLOW_REQUEST, INFLOW_MEME_REQUEST, WHALE_REQUEST, RANKING_REQUEST } from './commands/index.js';
-import { buildInflow, buildWhale } from './inflow.js';
+import { MARKET_REQUEST, INFO_REQUEST, BANDAR_REQUEST, RANKING_REQUEST } from './commands/index.js';
 import { buildRanking, buildCek } from './ranking.js';
 import { buildBriefing } from './market.js';
 import { buildBandar, bandarCached } from './bandar.js';
@@ -159,15 +158,14 @@ async function pollOnce(offset) {
         .catch((err) => console.error('kirim bandar gagal:', err?.message || err));
       continue;
     }
-    // /inflow, /inflowmeme: scan volume inflow live (background).
-    if (reply.text === INFLOW_REQUEST || reply.text === INFLOW_MEME_REQUEST || reply.text === WHALE_REQUEST || reply.text === RANKING_REQUEST) {
-      const meme = reply.text === INFLOW_MEME_REQUEST;
-      await sendMessage(reply.chatId, '⏳ Lagi scan inflow live lintas bursa, tunggu bentar...');
+    // /ranking: scan tekanan beli/jual Binance (background).
+    if (reply.text === RANKING_REQUEST) {
+      await sendMessage(reply.chatId, '⏳ Lagi scan ranking Binance, tunggu bentar...');
       const chatId = reply.chatId;
-      reply.text === WHALE_REQUEST ? buildWhale() : reply.text === RANKING_REQUEST ? buildRanking() : buildInflow(meme)
-        .catch((err) => { console.error('inflow gagal:', err?.message || err); return 'Data inflow lagi nggak bisa diambil. Coba lagi bentar.'; })
+      buildRanking()
+        .catch((err) => { console.error('ranking gagal:', err?.message || err); return 'Data ranking lagi nggak bisa diambil. Coba lagi bentar.'; })
         .then((text) => sendMessage(chatId, text))
-        .catch((err) => console.error('kirim inflow gagal:', err?.message || err));
+        .catch((err) => console.error('kirim ranking gagal:', err?.message || err));
       continue;
     }
     // /info: kirim checklist check-in harian + tombol inline.
