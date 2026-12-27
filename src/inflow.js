@@ -138,34 +138,34 @@ async function buildInflowFutures(memeOnly = false) {
   return lines.join('\n');
 }
 
-// /whale: TOTAL INFLOW WHALE - BINANCE AJA.
-// Koin gede (volume 24j >= $10jt) urut Total, koin kecil urut Ratio.
-// Filter whale net positif (trade besar >= $5.000, sampel 1000 trade terakhir),
-// SKIP kalau total (hari ini + 5 hari) minus, warning ratio >= 3x.
+// /whale: MANUAL dari screenshot Binance, TANPA API.
+// Angka yang dipakai: Inflow Besar, BUKAN Total Aliran Uang.
+// Isi manual: hariIni = batang terakhir, limaHari = angka Inflow Besar 5 hari di atas.
+// Data terakhir dari screenshot user 26 Des 2026. Update angka di sini tiap screenshot baru.
+const WHALE_MANUAL = [
+  { koin: 'PIXEL', hariIni: 25210000, limaHari: 43300000, naik: 2.51, gede: false },
+  { koin: 'ENSO', hariIni: 110976.54, limaHari: 125707.52, naik: -3.20, gede: false },
+];
 export async function buildWhale() {
-  const spot = await binanceSpot(false);
-  if (!spot) return 'Data whale lagi nggak bisa diambil. Coba lagi bentar.';
   const f$ = v => `${v<0?'-':'+'}$${Math.abs(Math.round(v)).toLocaleString('en-US')}`;
-  const rows = spot.filter(r => r.big > 0 && (r.netIn + r.net5) > 0)
-    .map(r => ({ ...r, total: r.netIn + r.net5, ratio: r.net5 > 0 ? r.netIn/(r.net5/5) : 0 }));
-  const gede = rows.filter(r => r.vol >= 10e6).sort((a,b)=>b.total-a.total).slice(0,2);
-  const kecil = rows.filter(r => r.vol < 10e6).sort((a,b)=>b.ratio-a.ratio).slice(0,2);
-  const block = (title, list) => {
-    const out = [title];
-    list.forEach((r,i)=>{
-      out.push(`${i+1}. ${r.base}`);
-      out.push(`   Hari ini: ${f$(r.netIn)}`);
-      out.push(`   5 Hari: ${f$(r.net5)}`);
-      out.push(`   Total: ${f$(r.total)}`);
-      out.push(`   Label: ${inflowStatus(r)}`);
-      out.push(`   Ratio: ${r.ratio.toFixed(2).replace('.',',')}x`);
-      if (r.ratio >= 3) out.push('   Warning: udah telat, tunggu koreksi');
-      out.push('');
-    });
-    return out;
-  };
-  return ['TOTAL INFLOW WHALE - BINANCE AJA', '',
-    ...block('KOIN GEDE - PAKE TOTAL', gede),
-    ...block('KOIN KECIL - PAKE RATIO, JANGAN PAKE TOTAL', kecil),
-    'Filter: cuma Binance, whale doang. SKIP kalo total minus.'].join('\n');
+  const rows = WHALE_MANUAL.map(d => {
+    const total = d.hariIni + d.limaHari;
+    const rata = d.limaHari !== 0 ? d.limaHari/5 : 0;
+    const ratio = rata > 0 ? d.hariIni/rata : 0;
+    let label;
+    if (total < 0) label = 'SKIP';
+    else if (ratio < 0.3) label = 'WHALE BERHENTI';
+    else if ((d.gede && d.naik > 5) || (!d.gede && d.naik > 10)) label = 'PUMP SESAT';
+    else label = 'CEK MANUAL';
+    return { ...d, total, ratio, label, warning: ratio >= 3 ? 'udah telat, tunggu koreksi' : '' };
+  }).sort((a,b)=>b.total-a.total);
+  const lines = ['TOTAL INFLOW WHALE - MANUAL SCREENSHOT BINANCE', 'Inflow Besar doang, bukan Total Aliran Uang', ''];
+  for (const r of rows) {
+    lines.push(`${r.koin} | Total: ${f$(r.total)} | ${r.label}`);
+    lines.push(`Hari ini: ${f$(r.hariIni)} | 5 Hari: ${f$(r.limaHari)} | Ratio: ${r.ratio.toFixed(2).replace('.',',')}x`);
+    if (r.warning) lines.push(r.warning);
+    lines.push('');
+  }
+  lines.push('Data manual screenshot 26 Des 2026. Kirim screenshot Binance baru buat update angka.');
+  return lines.join('\n');
 }
