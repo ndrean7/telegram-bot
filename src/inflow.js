@@ -143,13 +143,13 @@ async function buildInflowFutures(memeOnly = false) {
 // Isi manual: hariIni = batang terakhir, limaHari = angka Inflow Besar 5 hari di atas.
 // Data terakhir dari screenshot user 26 Des 2026. Update angka di sini tiap screenshot baru.
 const WHALE_MANUAL = [
-  { koin: 'PIXEL', hariIni: 25210000, limaHari: 43300000, naik: 2.51, gede: false },
+  { koin: 'PIXEL', hariIni: 1310000, limaHari: 52980000, naik: 2.51, gede: false },
   { koin: 'ENSO', hariIni: 110976.54, limaHari: 125707.52, naik: -3.20, gede: false },
 ];
 export async function buildWhale() {
   const f$ = v => `${v<0?'-':'+'}${Math.abs(Math.round(v)).toLocaleString('en-US')} token`;
   const rows = WHALE_MANUAL.map(d => {
-    const total = d.hariIni + d.limaHari;
+    const total = d.limaHari; // 5 Hari sudah termasuk Hari Ini, jangan ditambah lagi
     const rata = d.limaHari !== 0 ? d.limaHari/5 : 0;
     const ratio = rata > 0 ? d.hariIni/rata : 0;
     let label;
@@ -157,6 +157,7 @@ export async function buildWhale() {
     else if (ratio < 0.3) label = 'WHALE BERHENTI';
     else if ((d.gede && d.naik > 5) || (!d.gede && d.naik > 10)) label = 'PUMP SESAT';
     else if (ratio >= 3) label = 'MANTUL DOANG';
+    else if (ratio >= 0.8 && ratio <= 2.5) label = 'AKUMULASI SEHAT';
     else label = 'AKUMULASI SEHAT';
     return { ...d, total, ratio, label, warning: ratio >= 3 ? 'udah telat, tunggu koreksi' : '' };
   }).sort((a,b)=>b.total-a.total);
@@ -167,6 +168,6 @@ export async function buildWhale() {
     if (r.warning) lines.push(r.warning);
     lines.push('');
   }
-  lines.push('Data manual screenshot 26 Des 2026. Kirim screenshot Binance baru buat update angka.');
+  lines.push('Total Whale = angka 5 Hari aja. Data manual screenshot Binance. Kirim screenshot Binance baru buat update angka.');
   return lines.join('\n');
 }
