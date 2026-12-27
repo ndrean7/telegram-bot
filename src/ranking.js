@@ -20,10 +20,12 @@ const cache = new Map(); // symbol -> {waktu, data}, cache 5 menit
 export async function nilaiKoin(symbol) {
   const c = cache.get(symbol);
   if (c && Date.now() - c.waktu < 5 * 60 * 1000) return c.data;
-  const [t, trades] = await Promise.all([
+  const [t, trades, klines] = await Promise.all([
     getJson(`${BASE}/ticker/24hr?symbol=${symbol}`),
     getJson(`${BASE}/aggTrades?symbol=${symbol}&limit=100`),
+    getJson(`${BASE}/klines?symbol=${symbol}&interval=1h&limit=1`),
   ]);
+  const vol1j = klines?.[0] ? parseFloat(klines[0][7]) : 0;
   let buy = 0, sell = 0;
   for (const tr of trades) {
     const nilai = parseFloat(tr.p) * parseFloat(tr.q);
@@ -35,7 +37,7 @@ export async function nilaiKoin(symbol) {
   const label = buyRatio > 55 ? 'BUY DOMINAN' : buyRatio < 45 ? 'SELL DOMINAN' : 'NETRAL';
   const data = { nama: symbol.replace('USDT',''), harga: parseFloat(t.lastPrice),
     persen: parseFloat(t.priceChangePercent), volume, buy, sell,
-    net: buy - sell, buyRatio, skor, label };
+    net: buy - sell, buyRatio, skor, label, vol1j, volGede: vol1j > 2 * (volume / 24) };
   cache.set(symbol, { waktu: Date.now(), data });
   return data;
 }
@@ -49,7 +51,13 @@ function formatHarga(h) {
 function baris(no, k) {
   const persen = (k.persen >= 0 ? '+' : '') + k.persen.toFixed(2).replace('.', ',') + '%';
   const vol = '$' + (k.volume / 1e6).toFixed(1).replace('.', ',') + 'M';
-  return `${no}. ${k.nama} ${formatHarga(k.harga)} | ${persen} | Vol ${vol} | Buy ${Math.round(k.buyRatio)}% | Skor ${k.skor} | ${k.label}`;
+  const vol1 = '$' + (k.vol1j / 1e6).toFixed(1).replace('.', ',') + 'M';
+  let label = '';
+  if (k.skor > 75 && k.persen >= 0 && k.persen <= 5 && k.volGede) label = ' | 🚀 MAU NAIK';
+  else if (k.skor > 75 && k.persen <= -8 && k.volGede) label = ' | 🔥 MAU MANTUL';
+  else if (k.skor > 65 && k.persen >= 15) label = ' | ⚠️ UDAH NAIK JANGAN KEJAR';
+  else if (k.skor < 35) label = ' | 📉 WHALE KELUAR';
+  return `${no}. ${k.nama} | Skor ${k.skor} | Buy ${Math.round(k.buyRatio)}% | Vol ${vol} | Vol 1j ${vol1}${k.volGede ? ' VOL GEDE' : ''} | Harga ${persen}${label}`;
 }
 
 // /ranking: 20 koin top volume, urut skor tertinggi.
