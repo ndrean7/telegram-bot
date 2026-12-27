@@ -137,3 +137,28 @@ async function buildInflowFutures(memeOnly = false) {
   lines.push('', 'Net inflow = estimasi uang beli agresif dikurangi jual agresif 24j (dari taker buy/sell x volume). Saringan: vol ≥$1jt, naik 0,5-25%, 🟢 taker ≥1.', 'Bukan sinyal entry. Cek chart + pasang SL sendiri, jangan kejar yang sudah pump.');
   return lines.join('\n');
 }
+
+// /whale: total inflow whale hari ini, top 3, format ringkas.
+// Filter whale net positif (trade besar >= $5.000, sampel 1000 trade terakhir),
+// SKIP kalau total (hari ini + 5 hari) minus, warning ratio >= 3x.
+export async function buildWhale() {
+  const spot = await binanceSpot(false);
+  if (!spot) return 'Data whale lagi nggak bisa diambil. Coba lagi bentar.';
+  const f$ = v => `${v<0?'-':'+'}$${Math.abs(Math.round(v)).toLocaleString('en-US')}`;
+  const rows = spot.filter(r => r.big > 0 && (r.netIn + r.net5) > 0)
+    .sort((a,b)=>b.big-a.big).slice(0,3);
+  const lines = ['TOTAL INFLOW WHALE HARI INI', ''];
+  rows.forEach((r,i)=>{
+    const ratio = r.net5 > 0 ? r.netIn/(r.net5/5) : 0;
+    lines.push(`${i+1}. ${r.base}`);
+    lines.push(`   Hari ini: ${f$(r.netIn)}`);
+    lines.push(`   5 Hari: ${f$(r.net5)}`);
+    lines.push(`   Total: ${f$(r.netIn+r.net5)}`);
+    lines.push(`   Label: ${inflowStatus(r)}`);
+    lines.push(`   Ratio: ${ratio.toFixed(2).replace('.',',')}x`);
+    if (ratio >= 3) lines.push('   Warning: udah telat, tunggu koreksi');
+    lines.push('');
+  });
+  lines.push('Filter: whale doang (trade besar >= $5.000, 1000 trade terakhir), bukan total retail. SKIP kalo total minus.');
+  return lines.join('\n');
+}
