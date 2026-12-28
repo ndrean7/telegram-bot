@@ -26,6 +26,17 @@ function fmtUsd(v) {
   if (v >= 1e6) return '$' + (v/1e6).toFixed(2).replace('.', ',') + 'M';
   return '$' + Math.round(v).toLocaleString('id-ID');
 }
+function singkat(v) {
+  if (v === null) return 'DATA TIDAK TERSEDIA';
+  if (Math.abs(v) >= 1e9) return (v / 1e9).toFixed(2) + 'B';
+  if (Math.abs(v) >= 1e6) return (v / 1e6).toFixed(2) + 'M';
+  if (Math.abs(v) >= 1e3) return (v / 1e3).toFixed(2) + 'K';
+  return String(Math.round(v));
+}
+function fmtHargaPolos(h) {
+  if (h >= 1) return h.toFixed(2);
+  return h.toFixed(8).replace(/0+$/, '').replace(/\.$/, '');
+}
 
 // /ranking: 20 koin Spot Binance volume 24j terbesar. Urut volume, tanpa skor/label.
 // Buy/Sell dari taker buy quote volume Binance Spot (agregat aggTrades di klines 1h x24):
@@ -51,9 +62,8 @@ export async function buildRanking() {
     } catch { rows.push({ t, total: null, buy: null, sell: null }); }
   }
   rows.sort((a, b) => (b.total ?? -1) - (a.total ?? -1));
-  const fmtExact = (v) => v === null ? 'DATA TIDAK TERSEDIA' : '$' + v.toLocaleString('id-ID');
   const baris = rows.map((r, i) =>
-    `${i+1}. ${r.t.symbol.slice(0,-4)} - ${fmtHarga(parseFloat(r.t.lastPrice))} (24h: ${fmtPersen(parseFloat(r.t.priceChangePercent))}) | Spot Volume 24h: ${fmtExact(r.total)} | Buy: ${fmtExact(r.buy)} | Sell: ${fmtExact(r.sell)}`);
+    `${i+1}. ${r.t.symbol.slice(0,-4)} - ${fmtHargaPolos(parseFloat(r.t.lastPrice))} (${parseFloat(r.t.priceChangePercent) >= 0 ? '+' : ''}${parseFloat(r.t.priceChangePercent).toFixed(2)}%)\nBuy: ${singkat(r.buy)} | Sell: ${singkat(r.sell)} | Total: ${singkat(r.total)}`);
   return [`RANKING SPOT BINANCE - ${waktuWIB()}`, 'Sumber: Binance Spot, urut Spot Volume 24h', ...baris].join('\n');
 }
 
