@@ -30,8 +30,8 @@ export function menuText() {
     '/harga btc — 1 koin = berapa USD & Rupiah (koin CEX/DEX, bisa alamat kontrak)',
     '/konversi 457 btc — konversi jumlah koin ke USD, Rp, BTC, ETH',
     '/akumulasi — Akumulasi & distribusi crypto (scan ~100 koin, lintas bursa; /distribusi juga bisa)',
-    '/ranking — Ranking tekanan beli/jual Binance 8 koin',
-    '/cek PIXEL — Detail tekanan beli/jual 1 koin',
+    '/ranking — Top 20 Spot Binance by volume 24j (data asli, tanpa skor)',
+    '/cek HOME — Laporan terverifikasi 1 koin (Spot vs Futures)',
     '',
     'Sapa gua aja juga boleh, halo, pagi, sore, malam, bebas.',
   ].join('\n');
