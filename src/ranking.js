@@ -28,6 +28,8 @@ function fmtUsd(v) {
 }
 
 // /ranking: 20 koin Spot Binance volume 24j terbesar. Urut volume, tanpa skor/label.
+// Buy/Sell dari taker buy quote volume Binance Spot (agregat aggTrades di klines 1h x24):
+// Buy = takerBuyQuoteVolume, Sell = Spot Volume - Buy, jadi Buy+Sell = Spot Volume persis.
 export async function buildRanking() {
   let semua;
   try { semua = await getJson(`${BASE}/ticker/24hr`); }
@@ -36,8 +38,22 @@ export async function buildRanking() {
     .filter(t => t.symbol.endsWith('USDT') && !STABLE.includes(t.symbol.slice(0, -4)) && !SAHAM_TOKEN.includes(t.symbol.slice(0, -4)))
     .sort((a, b) => parseFloat(b.quoteVolume) - parseFloat(a.quoteVolume))
     .slice(0, 20);
-  const baris = top.map((t, i) =>
-    `${i+1}. ${t.symbol.slice(0,-4)} - ${fmtHarga(parseFloat(t.lastPrice))} (24h: ${fmtPersen(parseFloat(t.priceChangePercent))}) | Spot Volume 24h: ${fmtUsd(parseFloat(t.quoteVolume))}`);
+  const rows = [];
+  for (const t of top) {
+    try {
+      let kl;
+      try { kl = await getJson(`${BASE}/klines?symbol=${t.symbol}&interval=1h&limit=24`); }
+      catch { await new Promise(r => setTimeout(r, 500)); kl = await getJson(`${BASE}/klines?symbol=${t.symbol}&interval=1h&limit=24`); }
+      let total = 0, buy = 0;
+      for (const k of kl) { total += parseFloat(k[7]); buy += parseFloat(k[10]); }
+      const totalR = Math.round(total), buyR = Math.round(buy);
+      rows.push({ t, total: totalR, buy: buyR, sell: totalR - buyR });
+    } catch { rows.push({ t, total: null, buy: null, sell: null }); }
+  }
+  rows.sort((a, b) => (b.total ?? -1) - (a.total ?? -1));
+  const fmtExact = (v) => v === null ? 'DATA TIDAK TERSEDIA' : '$' + v.toLocaleString('id-ID');
+  const baris = rows.map((r, i) =>
+    `${i+1}. ${r.t.symbol.slice(0,-4)} - ${fmtHarga(parseFloat(r.t.lastPrice))} (24h: ${fmtPersen(parseFloat(r.t.priceChangePercent))}) | Spot Volume 24h: ${fmtExact(r.total)} | Buy: ${fmtExact(r.buy)} | Sell: ${fmtExact(r.sell)}`);
   return [`RANKING SPOT BINANCE - ${waktuWIB()}`, 'Sumber: Binance Spot, urut Spot Volume 24h', ...baris].join('\n');
 }
 
