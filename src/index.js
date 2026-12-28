@@ -3,7 +3,7 @@ import { config } from './config.js';
 import { askAI } from './ai.js';
 import { handleUpdate, FALLBACK } from './handlers/message.js';
 import { MARKET_REQUEST, INFO_REQUEST, BANDAR_REQUEST, RANKING_REQUEST } from './commands/index.js';
-import { buildRanking, buildCek, alertWhale } from './ranking.js';
+import { buildRanking, buildCek } from './ranking.js';
 import { buildBriefing } from './market.js';
 import { buildBandar, bandarCached } from './bandar.js';
 import {
@@ -105,7 +105,7 @@ async function pollOnce(offset) {
     // Tap tombol inline keyboard (checklist /info).
     if (await handleCallback(update)) continue;
     const kText = update?.message?.text;
-    // /cek PIXEL: detail tekanan beli/jual 1 koin.
+    // /cek HOME: laporan data terverifikasi 1 koin.
     const cekM = typeof kText === 'string' && !update.message.from?.is_bot
       ? kText.trim().match(/^\/cek(@\w+)?(\s+([\s\S]*))?$/i) : null;
     if (cekM) {
@@ -158,7 +158,7 @@ async function pollOnce(offset) {
         .catch((err) => console.error('kirim bandar gagal:', err?.message || err));
       continue;
     }
-    // /ranking: scan tekanan beli/jual Binance (background).
+    // /ranking: top 20 Spot Binance by volume 24j (background).
     if (reply.text === RANKING_REQUEST) {
       await sendMessage(reply.chatId, '⏳ Lagi scan ranking Binance, tunggu bentar...');
       const chatId = reply.chatId;
@@ -246,10 +246,3 @@ async function main() {
 
 main();
 
-// Auto alert whale tiap 15 menit (Buy Ratio > 65%) ke owner.
-setInterval(async () => {
-  try {
-    const teks = await alertWhale();
-    if (teks) await sendMessage(1270525071, teks);
-  } catch (e) { console.error('alert whale gagal:', e?.message || e); }
-}, 15 * 60 * 1000);
