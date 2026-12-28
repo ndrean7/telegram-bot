@@ -2,6 +2,8 @@
 // Spot: Binance via data-api.binance.vision. Futures: OKX swap (OI + funding).
 const BASE = 'https://data-api.binance.vision/api/v3';
 const STABLE = ['USDT','USDC','RLUSD','USD1','FDUSD','TUSD','USDD','DAI','U','EUR','AEUR','XUSD','RWUSD'];
+// Saham token Binance (bukan coin crypto) — jangan dimasukkan.
+const SAHAM_TOKEN = ['NVDAB','SOXLB','SNDKB','SOXSB','MSTRB','SPCXB','CRCLB','KORUB','SNXXB','GOOGLB','QQQB','EWYB','NBISB','INTCB','SKHYB','TSLAB','IRENB','TQQQB','BMNRB','AAPLB','COINB','NVDLB','TSLLB','MSTLB','MSFTB','AMZNB','METAB','SPYB','USARB','DRAMB','LITEB'];
 
 async function getJson(url) {
   const r = await fetch(url, { signal: AbortSignal.timeout(10000) });
@@ -27,9 +29,11 @@ function fmtUsd(v) {
 
 // /ranking: 20 koin Spot Binance volume 24j terbesar. Urut volume, tanpa skor/label.
 export async function buildRanking() {
-  const semua = await getJson(`${BASE}/ticker/24hr`);
+  let semua;
+  try { semua = await getJson(`${BASE}/ticker/24hr`); }
+  catch { return `RANKING SPOT BINANCE - ${waktuWIB()}\nSpot Volume 24h: DATA TIDAK TERSEDIA`; }
   const top = semua
-    .filter(t => t.symbol.endsWith('USDT') && !STABLE.includes(t.symbol.slice(0, -4)))
+    .filter(t => t.symbol.endsWith('USDT') && !STABLE.includes(t.symbol.slice(0, -4)) && !SAHAM_TOKEN.includes(t.symbol.slice(0, -4)))
     .sort((a, b) => parseFloat(b.quoteVolume) - parseFloat(a.quoteVolume))
     .slice(0, 20);
   const baris = top.map((t, i) =>
@@ -41,7 +45,10 @@ export async function buildRanking() {
 export async function buildCek(arg) {
   const nama = String(arg || '').trim().toUpperCase().replace(/USDT$/, '');
   if (!nama) return 'Pakai: /cek HOME';
-  const t = await getJson(`${BASE}/ticker/24hr?symbol=${nama}USDT`);
+  if (SAHAM_TOKEN.includes(nama)) return `${nama} itu saham token, bukan coin crypto spot Binance. Tidak dimasukkan.`;
+  let t;
+  try { t = await getJson(`${BASE}/ticker/24hr?symbol=${nama}USDT`); }
+  catch { return `${nama} - DATA TIDAK TERSEDIA\nSumber harga: Binance Spot, ${waktuWIB()}\nSpot Volume 24h: DATA TIDAK TERSEDIA\nFutures Open Interest: DATA TIDAK TERSEDIA\nFunding Rate: DATA TIDAK TERSEDIA\nBukti Whale: TIDAK ADA\nTidak ada bukti whale masuk\n\nKesimpulan: NETRAL - Tidak ada bukti whale`; }
   let oi = 'DATA TIDAK TERSEDIA', funding = 'DATA TIDAK TERSEDIA';
   try {
     const [oiR, fR] = await Promise.all([
