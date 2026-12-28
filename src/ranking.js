@@ -79,11 +79,11 @@ export async function buildRanking() {
     .format(new Date()).replace(' pukul ', ' ').replace(',', '').replace(/(\d{2})\.(\d{2})$/, '$1:$2');
   const blokKering = (r) => {
     const harga = parseFloat(r.t.lastPrice), persen = parseFloat(r.t.priceChangePercent);
-    return `1. ${r.t.symbol.slice(0, -4)} - ${fmtHargaList(harga)} (${persen >= 0 ? '+' : ''}${persen.toFixed(2)}%)\nBuy: ${singkat(r.buy)} | Sell: ${singkat(r.sell)} | Total: ${singkat(r.total)}\nStatus: KERING - Barang Langka, Stok Jualan Tipis\nAksi: MASUK 70%\nSL: ${fmtHargaList(harga * 0.97)} | TP 1: ${fmtHargaList(harga * 1.03)} | TP 2: ${fmtHargaList(harga * 1.06)}`;
+    return `1. ${r.t.symbol.slice(0, -4)} - ${fmtHargaList(harga)} (24h: ${persen >= 0 ? '+' : ''}${persen.toFixed(2)}%, 1h: ${r.naik1h >= 0 ? '+' : ''}${r.naik1h.toFixed(2)}%)\nBuy 24h: ${singkat(r.buy)} | Sell 24h: ${singkat(r.sell)} | Total: ${singkat(r.total)}\nStatus: KERING - Barang Langka\nAksi: MASUK 70%\nSL: ${fmtHargaList(harga * 0.97)} | TP 1: ${fmtHargaList(harga * 1.03)} | TP 2: ${fmtHargaList(harga * 1.06)}`;
   };
   const blokBasah = (r) => {
     const harga = parseFloat(r.t.lastPrice), persen = parseFloat(r.t.priceChangePercent);
-    return `2. ${r.t.symbol.slice(0, -4)} - ${fmtHargaList(harga)} (${persen >= 0 ? '+' : ''}${persen.toFixed(2)}%)\nBuy: ${singkat(r.buy)} | Sell: ${singkat(r.sell)} | Total: ${singkat(r.total)}\nStatus: BASAH - Barang Banyak, Stok Jualan Tebel\nAksi: JANGAN MASUK`;
+    return `2. ${r.t.symbol.slice(0, -4)} - ${fmtHargaList(harga)} (24h: ${persen >= 0 ? '+' : ''}${persen.toFixed(2)}%, 1h: ${r.naik1h >= 0 ? '+' : ''}${r.naik1h.toFixed(2)}%)\nBuy 24h: ${singkat(r.buy)} | Sell 24h: ${singkat(r.sell)} | Total: ${singkat(r.total)}\nStatus: BASAH - Barang Banyak\nAksi: JANGAN MASUK`;
   };
   return `RANKING SPOT BINANCE - ${jam}\n\n${blokKering(kering)}${basah ? '\n\n' + blokBasah(basah) : ''}`;
 }
