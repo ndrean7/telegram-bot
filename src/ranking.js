@@ -75,8 +75,6 @@ export async function buildRanking() {
 export async function buildCek(arg) {
   const nama = String(arg || '').trim().toUpperCase().replace(/USDT$/, '');
   if (!nama) return 'Pakai: /cek PIXEL';
-  if (!RANKING_KOIN.includes(nama + 'USDT'))
-    return 'Koin tidak dipantau. Pilihan: ' + RANKING_KOIN.map(s => s.slice(0, -4)).join(', ');
   const k = await nilaiKoin(nama + 'USDT');
   const alasan = k.label === 'BUY DOMINAN'
     ? `Pembeli taker mendominasi ${Math.round(k.buyRatio)}% dari 100 trade terakhir, jadi tekanan belinya lebih kuat dari tekanan jual.`
