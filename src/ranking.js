@@ -50,7 +50,7 @@ export async function buildRanking() {
   try { semua = await getJson(`${BASE}/ticker/24hr`); }
   catch { return 'RANKING SPOT BINANCE\nSpot Volume 24h: DATA TIDAK TERSEDIA'; }
   const kandidat = semua.filter(t => t.symbol.endsWith('USDT')
-    && !STABLE.includes(t.symbol.slice(0, -4)) && !SAHAM_TOKEN.includes(t.symbol.slice(0, -4))
+    && !STABLE.includes(t.symbol.slice(0, -4)) && !['PAXG','XAUT'].includes(t.symbol.slice(0, -4)) && !SAHAM_TOKEN.includes(t.symbol.slice(0, -4))
     && parseFloat(t.quoteVolume) > 2e6);
   const rows = [];
   for (let i = 0; i < kandidat.length; i += 10) {
@@ -67,7 +67,9 @@ export async function buildRanking() {
     }));
   }
   const sellPct = r => r.sell / r.total * 100;
-  const top = rows.sort((a, b) => sellPct(a) - sellPct(b)).slice(0, 10);
+  const urut = rows.sort((a, b) => sellPct(a) - sellPct(b));
+  const top = urut.filter(r => parseFloat(r.t.priceChangePercent) <= 8).slice(0, 10);
+  const pump = urut.filter(r => parseFloat(r.t.priceChangePercent) > 8).slice(0, 5);
   const jam = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta',
     day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
     .format(new Date()).replace(' pukul ', ' ').replace(',', '').replace(/(\d{2})\.(\d{2})$/, '$1:$2');
@@ -76,7 +78,9 @@ export async function buildRanking() {
     const status = sellPct(r) < 40 ? 'KERING' : sellPct(r) <= 45 ? 'SEMI-KERING' : 'NETRAL';
     return `${i + 1}. ${r.t.symbol.slice(0, -4)} - ${fmtHargaList(parseFloat(r.t.lastPrice))} (24h: ${parseFloat(r.t.priceChangePercent) >= 0 ? '+' : ''}${parseFloat(r.t.priceChangePercent).toFixed(2)}%, 1h: ${r.naik1h >= 0 ? '+' : ''}${r.naik1h.toFixed(2)}%)\nBuy: ${singkat(r.buy)} | Sell: ${singkat(r.sell)} | Total: ${singkat(r.total)} | Sell ${sellPct(r).toFixed(1)}% | ${status}`;
   });
-  return `${adaKering ? 'KERING 4H' : 'ga ada yang KERING\nSEMI-KERING 4H'} - ${jam}\n\n${blok.join('\n\n')}`;
+  const blokPump = pump.map((r, i) =>
+    `${i + 1}. ${r.t.symbol.slice(0, -4)} - ${fmtHargaList(parseFloat(r.t.lastPrice))} (24h: +${parseFloat(r.t.priceChangePercent).toFixed(2)}%, 1h: ${r.naik1h >= 0 ? '+' : ''}${r.naik1h.toFixed(2)}%)\nBuy: ${singkat(r.buy)} | Sell: ${singkat(r.sell)} | Total: ${singkat(r.total)} | Sell ${sellPct(r).toFixed(1)}% | BASAH / UDAH PUMP`);
+  return `${adaKering ? 'KERING 4H' : 'ga ada yang KERING\nSEMI-KERING 4H'} - ${jam}\n\n${blok.join('\n\n')}${blokPump.length ? '\n\nBASAH / UDAH PUMP:\n' + blokPump.join('\n\n') : ''}`;
 }
 
 // /cek HOME: format laporan terverifikasi. Spot dan Futures dipisah jelas.
