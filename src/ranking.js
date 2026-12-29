@@ -38,12 +38,10 @@ function fmtHargaPolos(h) {
   return h.toFixed(8).replace(/0+$/, '').replace(/\.$/, '');
 }
 
-// /ranking: scanner swing Spot Binance live tanpa cache.
-// KERING = Sell 24h <40% 2x cek (jeda 15 menit), Volume >2M, 1h ijo & 24h <+8%,
-// Bid% > Ask% order book, bukan saham token. Inflow: DATA TIDAK TERSEDIA (tidak ada sumber netflow).
-const streakKering = new Map();
+// /ranking: scanner 4H Spot Binance live tanpa cache, volume 24h >2M.
+// KERING = Sell 4H <40%, SEMI-KERING = Sell 40-45%. Top 10 Sell% terkecil.
 function fmtHargaList(h) {
-  if (h >= 1000) return Math.round(h).toLocaleString('id-ID');
+  if (h >= 1000) return String(Math.round(h));
   if (h >= 1) return h.toFixed(2);
   return Number(h.toPrecision(3)).toString();
 }
@@ -58,50 +56,27 @@ export async function buildRanking() {
   for (let i = 0; i < kandidat.length; i += 10) {
     await Promise.all(kandidat.slice(i, i + 10).map(async (t) => {
       try {
-        const kl = await getJson(`${BASE}/klines?symbol=${t.symbol}&interval=1h&limit=25`);
-        const k24 = kl.slice(-24), last = kl[kl.length - 1];
+        const kl = await getJson(`${BASE}/klines?symbol=${t.symbol}&interval=1h&limit=5`);
+        const k4 = kl.slice(-4), last = kl[kl.length - 1];
         let total = 0, buy = 0;
-        for (const k of k24) { total += parseFloat(k[7]); buy += parseFloat(k[10]); }
+        for (const k of k4) { total += parseFloat(k[7]); buy += parseFloat(k[10]); }
         const totalR = Math.round(total), buyR = Math.round(buy);
         rows.push({ t, total: totalR, buy: buyR, sell: totalR - buyR,
-          naik1h: (parseFloat(last[4]) / parseFloat(last[1]) - 1) * 100, bidPct: null, askPct: null });
+          naik1h: (parseFloat(last[4]) / parseFloat(last[1]) - 1) * 100 });
       } catch {}
     }));
   }
   const sellPct = r => r.sell / r.total * 100;
-  const lolosAwal = rows.filter(r => r.total > 2e6 && sellPct(r) < 40
-    && r.naik1h > 0 && parseFloat(r.t.priceChangePercent) < 8);
-  await Promise.all(lolosAwal.map(async (r) => {
-    try {
-      const depth = await getJson(`${BASE}/depth?symbol=${r.t.symbol}&limit=1000`);
-      const bid = depth.bids.reduce((a, x) => a + parseFloat(x[0]) * parseFloat(x[1]), 0);
-      const ask = depth.asks.reduce((a, x) => a + parseFloat(x[0]) * parseFloat(x[1]), 0);
-      r.bidPct = bid / (bid + ask) * 100; r.askPct = ask / (bid + ask) * 100;
-    } catch {}
-  }));
-  const lolos = lolosAwal.filter(r => r.bidPct !== null && r.bidPct > r.askPct)
-    .sort((a, b) => sellPct(a) - sellPct(b));
+  const top = rows.sort((a, b) => sellPct(a) - sellPct(b)).slice(0, 10);
   const jam = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta',
     day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
     .format(new Date()).replace(' pukul ', ' ').replace(',', '').replace(/(\d{2})\.(\d{2})$/, '$1:$2');
-  if (!lolos.length) {
-    streakKering.clear();
-    const watch = rows.filter(r => r.total > 2e6).sort((a, b) => sellPct(a) - sellPct(b)).slice(0, 2);
-    const baris = watch.map((r, i) =>
-      `${i + 1}. ${r.t.symbol.slice(0, -4)} - ${fmtHargaList(parseFloat(r.t.lastPrice))} (24h: ${parseFloat(r.t.priceChangePercent) >= 0 ? '+' : ''}${parseFloat(r.t.priceChangePercent).toFixed(2)}%, 1h: ${r.naik1h >= 0 ? '+' : ''}${r.naik1h.toFixed(2)}%)\nBuy: ${singkat(r.buy)} | Sell: ${singkat(r.sell)} | Total: ${singkat(r.total)} | Sell ${sellPct(r).toFixed(1)}%`);
-    return `ga ada yang KERING\n\nWatchlist paling deket:\n${baris.join('\n\n')}`;
-  }
-  const sekarang = Date.now();
-  const blok = lolos.map((r, i) => {
-    const nama = r.t.symbol.slice(0, -4), harga = parseFloat(r.t.lastPrice);
-    const prev = streakKering.get(nama);
-    let cek = 1, sellCek1 = sellPct(r);
-    if (prev && sekarang - prev.waktu >= 15 * 60 * 1000) { cek = prev.cek + 1; sellCek1 = prev.sellPct; }
-    else if (prev) { cek = prev.cek; sellCek1 = prev.sellCek1; }
-    streakKering.set(nama, { cek, waktu: sekarang, sellPct: sellPct(r), sellCek1 });
-    return `${i + 1}. ${nama} - entry ${fmtHargaList(harga)} (24h: ${parseFloat(r.t.priceChangePercent) >= 0 ? '+' : ''}${parseFloat(r.t.priceChangePercent).toFixed(2)}%, 1h: +${r.naik1h.toFixed(2)}%)\nSell cek 1: ${sellCek1.toFixed(1)}% | Sell cek 2: ${sellPct(r).toFixed(1)}% (ke-${cek}x)\nBuy: ${singkat(r.buy)} | Sell: ${singkat(r.sell)} | Total: ${singkat(r.total)}\nBid: ${r.bidPct.toFixed(1)}% | Ask: ${r.askPct.toFixed(1)}%\nInflow: DATA TIDAK TERSEDIA\nSL swing: ${fmtHargaList(harga * 0.91)} (-9%) | TP1: ${fmtHargaList(harga * 1.14)} (+14%) | TP2: ${fmtHargaList(harga * 1.33)} (+33%)\nAlasan: Sell di bawah 40%, volume di atas 2M, 1h ijo belum kepompa, Bid menang dari Ask.`;
+  const adaKering = top.some(r => sellPct(r) < 40);
+  const blok = top.map((r, i) => {
+    const status = sellPct(r) < 40 ? 'KERING' : sellPct(r) <= 45 ? 'SEMI-KERING' : 'NETRAL';
+    return `${i + 1}. ${r.t.symbol.slice(0, -4)} - ${fmtHargaList(parseFloat(r.t.lastPrice))} (24h: ${parseFloat(r.t.priceChangePercent) >= 0 ? '+' : ''}${parseFloat(r.t.priceChangePercent).toFixed(2)}%, 1h: ${r.naik1h >= 0 ? '+' : ''}${r.naik1h.toFixed(2)}%)\nBuy: ${singkat(r.buy)} | Sell: ${singkat(r.sell)} | Total: ${singkat(r.total)} | Sell ${sellPct(r).toFixed(1)}% | ${status}`;
   });
-  return `RANKING SPOT BINANCE - ${jam}\n\n${blok.join('\n\n')}`;
+  return `${adaKering ? 'KERING 4H' : 'ga ada yang KERING\nSEMI-KERING 4H'} - ${jam}\n\n${blok.join('\n\n')}`;
 }
 
 // /cek HOME: format laporan terverifikasi. Spot dan Futures dipisah jelas.
