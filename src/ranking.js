@@ -38,9 +38,9 @@ function fmtHargaPolos(h) {
   return h.toFixed(8).replace(/0+$/, '').replace(/\.$/, '');
 }
 
-// /ranking: scanner Spot Binance live tanpa cache. 1 KERING + 1 BASAH.
-// KERING = Taker Sell < 40% Total, BASAH = Taker Sell > 55% Total, Total 24j minimal 2M.
-// Buy = taker buy Binance Spot, Sell = Spot Volume - Buy, Total = Buy + Sell.
+// /ranking: scanner swing Spot Binance live tanpa cache.
+// KERING = Sell 24h <40% 2x cek (jeda 15 menit), Volume >2M, 1h ijo & 24h <+8%,
+// Bid% > Ask% order book, bukan saham token. Inflow: DATA TIDAK TERSEDIA (tidak ada sumber netflow).
 const streakKering = new Map();
 function fmtHargaList(h) {
   if (h >= 1000) return Math.round(h).toLocaleString('id-ID');
@@ -53,7 +53,7 @@ export async function buildRanking() {
   catch { return 'RANKING SPOT BINANCE\nSpot Volume 24h: DATA TIDAK TERSEDIA'; }
   const kandidat = semua.filter(t => t.symbol.endsWith('USDT')
     && !STABLE.includes(t.symbol.slice(0, -4)) && !SAHAM_TOKEN.includes(t.symbol.slice(0, -4))
-    && parseFloat(t.quoteVolume) >= 2e6);
+    && parseFloat(t.quoteVolume) > 2e6);
   const rows = [];
   for (let i = 0; i < kandidat.length; i += 10) {
     await Promise.all(kandidat.slice(i, i + 10).map(async (t) => {
@@ -64,32 +64,44 @@ export async function buildRanking() {
         for (const k of k24) { total += parseFloat(k[7]); buy += parseFloat(k[10]); }
         const totalR = Math.round(total), buyR = Math.round(buy);
         rows.push({ t, total: totalR, buy: buyR, sell: totalR - buyR,
-          naik1h: (parseFloat(last[4]) / parseFloat(last[1]) - 1) * 100 });
+          naik1h: (parseFloat(last[4]) / parseFloat(last[1]) - 1) * 100, bidPct: null, askPct: null });
       } catch {}
     }));
   }
   const sellPct = r => r.sell / r.total * 100;
-  const lolos = rows.filter(r => r.total >= 2e6);
-  const kering = lolos.filter(r => sellPct(r) < 40 && r.naik1h > -2)
-    .sort((a, b) => sellPct(a) - sellPct(b))[0];
-  if (!kering) { streakKering.clear(); return 'Ga ada yang KERING. Pegang USDT dulu.'; }
-  const namaKering = kering.t.symbol.slice(0, -4);
-  const streak = (streakKering.get(namaKering) || 0) + 1;
-  streakKering.clear(); streakKering.set(namaKering, streak);
-  const basah = lolos.filter(r => sellPct(r) > 55 && r !== kering)
-    .sort((a, b) => sellPct(b) - sellPct(a))[0];
+  const lolosAwal = rows.filter(r => r.total > 2e6 && sellPct(r) < 40
+    && r.naik1h > 0 && parseFloat(r.t.priceChangePercent) < 8);
+  await Promise.all(lolosAwal.map(async (r) => {
+    try {
+      const depth = await getJson(`${BASE}/depth?symbol=${r.t.symbol}&limit=1000`);
+      const bid = depth.bids.reduce((a, x) => a + parseFloat(x[0]) * parseFloat(x[1]), 0);
+      const ask = depth.asks.reduce((a, x) => a + parseFloat(x[0]) * parseFloat(x[1]), 0);
+      r.bidPct = bid / (bid + ask) * 100; r.askPct = ask / (bid + ask) * 100;
+    } catch {}
+  }));
+  const lolos = lolosAwal.filter(r => r.bidPct !== null && r.bidPct > r.askPct)
+    .sort((a, b) => sellPct(a) - sellPct(b));
   const jam = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta',
     day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
     .format(new Date()).replace(' pukul ', ' ').replace(',', '').replace(/(\d{2})\.(\d{2})$/, '$1:$2');
-  const blokKering = (r) => {
-    const harga = parseFloat(r.t.lastPrice), persen = parseFloat(r.t.priceChangePercent);
-    return `1. ${r.t.symbol.slice(0, -4)} - ${fmtHargaList(harga)} (24h: ${persen >= 0 ? '+' : ''}${persen.toFixed(2)}%, 1h: ${r.naik1h >= 0 ? '+' : ''}${r.naik1h.toFixed(2)}%)\nBuy: ${singkat(r.buy)} | Sell: ${singkat(r.sell)} | Total: ${singkat(r.total)}\nStatus: KERING (ke-${streak}x) - ${streak >= 2 ? 'Barang Langka' : 'Pantau doang'}\nAksi: ${streak >= 2 ? 'MASUK 70%' : 'PANTAU DOANG, JANGAN MASUK'}\nSL: ${fmtHargaList(harga * 0.97)} | TP 1: ${fmtHargaList(harga * 1.03)} | TP 2: ${fmtHargaList(harga * 1.06)}`;
-  };
-  const blokBasah = (r) => {
-    const harga = parseFloat(r.t.lastPrice), persen = parseFloat(r.t.priceChangePercent);
-    return `2. ${r.t.symbol.slice(0, -4)} - ${fmtHargaList(harga)} (24h: ${persen >= 0 ? '+' : ''}${persen.toFixed(2)}%, 1h: ${r.naik1h >= 0 ? '+' : ''}${r.naik1h.toFixed(2)}%)\nBuy: ${singkat(r.buy)} | Sell: ${singkat(r.sell)} | Total: ${singkat(r.total)}\nStatus: BASAH - Barang Banyak\nAksi: JANGAN MASUK`;
-  };
-  return `RANKING SPOT BINANCE - ${jam}\n\n${blokKering(kering)}${basah ? '\n\n' + blokBasah(basah) : ''}`;
+  if (!lolos.length) {
+    streakKering.clear();
+    const watch = rows.filter(r => r.total > 2e6).sort((a, b) => sellPct(a) - sellPct(b)).slice(0, 2);
+    const baris = watch.map((r, i) =>
+      `${i + 1}. ${r.t.symbol.slice(0, -4)} - ${fmtHargaList(parseFloat(r.t.lastPrice))} (24h: ${parseFloat(r.t.priceChangePercent) >= 0 ? '+' : ''}${parseFloat(r.t.priceChangePercent).toFixed(2)}%, 1h: ${r.naik1h >= 0 ? '+' : ''}${r.naik1h.toFixed(2)}%)\nBuy: ${singkat(r.buy)} | Sell: ${singkat(r.sell)} | Total: ${singkat(r.total)} | Sell ${sellPct(r).toFixed(1)}%`);
+    return `ga ada yang KERING\n\nWatchlist paling deket:\n${baris.join('\n\n')}`;
+  }
+  const sekarang = Date.now();
+  const blok = lolos.map((r, i) => {
+    const nama = r.t.symbol.slice(0, -4), harga = parseFloat(r.t.lastPrice);
+    const prev = streakKering.get(nama);
+    let cek = 1, sellCek1 = sellPct(r);
+    if (prev && sekarang - prev.waktu >= 15 * 60 * 1000) { cek = prev.cek + 1; sellCek1 = prev.sellPct; }
+    else if (prev) { cek = prev.cek; sellCek1 = prev.sellCek1; }
+    streakKering.set(nama, { cek, waktu: sekarang, sellPct: sellPct(r), sellCek1 });
+    return `${i + 1}. ${nama} - entry ${fmtHargaList(harga)} (24h: ${parseFloat(r.t.priceChangePercent) >= 0 ? '+' : ''}${parseFloat(r.t.priceChangePercent).toFixed(2)}%, 1h: +${r.naik1h.toFixed(2)}%)\nSell cek 1: ${sellCek1.toFixed(1)}% | Sell cek 2: ${sellPct(r).toFixed(1)}% (ke-${cek}x)\nBuy: ${singkat(r.buy)} | Sell: ${singkat(r.sell)} | Total: ${singkat(r.total)}\nBid: ${r.bidPct.toFixed(1)}% | Ask: ${r.askPct.toFixed(1)}%\nInflow: DATA TIDAK TERSEDIA\nSL swing: ${fmtHargaList(harga * 0.91)} (-9%) | TP1: ${fmtHargaList(harga * 1.14)} (+14%) | TP2: ${fmtHargaList(harga * 1.33)} (+33%)\nAlasan: Sell di bawah 40%, volume di atas 2M, 1h ijo belum kepompa, Bid menang dari Ask.`;
+  });
+  return `RANKING SPOT BINANCE - ${jam}\n\n${blok.join('\n\n')}`;
 }
 
 // /cek HOME: format laporan terverifikasi. Spot dan Futures dipisah jelas.
