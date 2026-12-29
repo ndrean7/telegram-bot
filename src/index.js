@@ -232,6 +232,25 @@ async function main() {
   }
   console.log(`Bot jalan sebagai @${me.result.username}. Menunggu pesan...`);
 
+  // Ranking otomatis tiap 4 jam (14400 detik) ke pemilik, pertama 10 detik
+  // setelah bot jalan. /ranking manual tetap bisa dipakai buat ngetes.
+  if (config.allowedUserId) {
+    const kirimOtomatis = async () => {
+      try {
+        const text = await buildRanking();
+        await sendMessage(config.allowedUserId, text);
+        console.log('Ranking otomatis terkirim.');
+      } catch (err) {
+        console.error('Ranking otomatis gagal:', err?.message || err);
+      }
+    };
+    setTimeout(() => {
+      kirimOtomatis();
+      setInterval(kirimOtomatis, 14400 * 1000);
+    }, 10 * 1000);
+    console.log('Ranking otomatis aktif tiap 4 jam.');
+  }
+
   let offset = 0;
   // eslint-disable-next-line no-constant-condition
   while (true) {
