@@ -21,6 +21,10 @@ import { isAllowedUpdate, senderIdOf } from './allowlist.js';
 
 const API = `https://api.telegram.org/bot${config.token}`;
 
+// Tujuan ranking otomatis: dari GROUP_CHAT_ID, atau diganti pemilik lewat
+// /setgrup di dalam grup (berlaku sampai bot restart).
+let groupChatIdRuntime = config.groupChatId;
+
 async function callTelegram(method, body) {
   const res = await fetch(`${API}/${method}`, {
     method: 'POST',
@@ -105,6 +109,19 @@ async function pollOnce(offset) {
     // Tap tombol inline keyboard (checklist /info).
     if (await handleCallback(update)) continue;
     const kText = update?.message?.text;
+    // /idgrup: balas id chat ini (buat ngisi GROUP_CHAT_ID). Hanya pemilik
+    // yang lolos kunci privat di atas, jadi aman dipakai di dalam grup.
+    if (typeof kText === 'string' && /^\/idgrup(@\w+)?$/i.test(kText.trim())) {
+      await sendMessage(update.message.chat.id, `ID grup ini: ${update.message.chat.id}`);
+      continue;
+    }
+    // /setgrup: jadikan chat ini tujuan ranking otomatis mulai sekarang
+    // (berlaku sampai bot restart; permanennya isi GROUP_CHAT_ID di hosting).
+    if (typeof kText === 'string' && /^\/setgrup(@\w+)?$/i.test(kText.trim())) {
+      groupChatIdRuntime = update.message.chat.id;
+      await sendMessage(update.message.chat.id, 'Siap. Ranking otomatis tiap 4 jam dikirim ke grup ini.');
+      continue;
+    }
     // /cek HOME: laporan data terverifikasi 1 koin.
     const cekM = typeof kText === 'string' && !update.message.from?.is_bot
       ? kText.trim().match(/^\/cek(@\w+)?(\s+([\s\S]*))?$/i) : null;
@@ -232,13 +249,14 @@ async function main() {
   }
   console.log(`Bot jalan sebagai @${me.result.username}. Menunggu pesan...`);
 
-  // Ranking otomatis tiap 4 jam (14400 detik) ke pemilik, pertama 10 detik
-  // setelah bot jalan. /ranking manual tetap bisa dipakai buat ngetes.
-  if (config.allowedUserId) {
+  // Ranking otomatis tiap 4 jam (14400 detik), pertama 10 detik setelah bot
+  // jalan. Tujuan: grup (GROUP_CHAT_ID) kalau diisi, selain itu chat pemilik.
+  // /ranking manual tetap bisa dipakai buat ngetes.
+  if (config.allowedUserId || config.groupChatId) {
     const kirimOtomatis = async () => {
       try {
         const text = await buildRanking();
-        await sendMessage(config.allowedUserId, text);
+        await sendMessage(groupChatIdRuntime || config.allowedUserId, text);
         console.log('Ranking otomatis terkirim.');
       } catch (err) {
         console.error('Ranking otomatis gagal:', err?.message || err);

@@ -27,6 +27,14 @@ export const config = {
     const num = Number(raw);
     return raw && Number.isInteger(num) && num !== 0 ? num : null;
   })(),
+  // Grup tujuan ranking otomatis tiap 4 jam. Isi GROUP_CHAT_ID dengan id
+  // grup (angka negatif, didapat dari perintah /idgrup di dalam grup).
+  // Kosong = ranking otomatis tetap dikirim ke chat pemilik.
+  groupChatId: (() => {
+    const raw = (process.env.GROUP_CHAT_ID || '').trim();
+    const num = Number(raw);
+    return raw && Number.isInteger(num) && num !== 0 ? num : null;
+  })(),
   // Long polling: berapa lama getUpdates menunggu (detik).
   pollTimeoutSeconds: Number(process.env.POLL_TIMEOUT || 30),
 };
